@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arcade</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0e12;--surface:#16161d;--surface2:#1e1e28;--border:rgba(255,255,255,0.07);--text:#f0eefc;--muted:#7a788f;--purple:#8b5cf6;--purple-light:#a78bfa;--teal:#2dd4bf;--coral:#f97316;--pink:#ec4899;--yellow:#facc15;--green:#22c55e;--red:#ef4444;--font-display:'Syne',sans-serif;--font-body:'DM Sans',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100vh;overflow-x:hidden;}
+.screen{display:none;min-height:100vh;}
+.screen.active{display:flex;flex-direction:column;}
+
+/* HOME */
+.home-header{padding:3rem 4rem 2rem;display:flex;align-items:baseline;gap:1rem;}
+.home-header h1{font-family:var(--font-display);font-size:2.8rem;font-weight:800;letter-spacing:-1px;}
+.home-header span{font-size:.9rem;color:var(--muted);font-weight:300;letter-spacing:2px;text-transform:uppercase;}
+.home-tagline{padding:0 4rem 3rem;font-size:1.1rem;color:var(--muted);font-weight:300;max-width:420px;line-height:1.6;}
+.game-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1.5px;background:var(--border);flex:1;}
+.game-card{background:var(--surface);padding:2.5rem 2.5rem 2rem;cursor:pointer;position:relative;overflow:hidden;transition:background .2s;display:flex;flex-direction:column;gap:1rem;min-height:280px;}
+.game-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .3s;}
+.game-card:hover{background:var(--surface2);}
+.game-card:hover::before{opacity:1;}
+.card-hangman::before{background:radial-gradient(ellipse at top left,rgba(139,92,246,.15) 0%,transparent 60%);}
+.card-ttt::before{background:radial-gradient(ellipse at top right,rgba(45,212,191,.12) 0%,transparent 60%);}
+.card-solitaire::before{background:radial-gradient(ellipse at bottom left,rgba(249,115,22,.12) 0%,transparent 60%);}
+.card-memory::before{background:radial-gradient(ellipse at bottom right,rgba(236,72,153,.12) 0%,transparent 60%);}
+.card-label{font-family:var(--font-display);font-size:.7rem;letter-spacing:3px;text-transform:uppercase;font-weight:700;}
+.card-hangman .card-label{color:var(--purple-light);}
+.card-ttt .card-label{color:var(--teal);}
+.card-solitaire .card-label{color:var(--coral);}
+.card-memory .card-label{color:var(--pink);}
+.card-title{font-family:var(--font-display);font-size:2rem;font-weight:800;letter-spacing:-.5px;}
+.card-desc{font-size:.875rem;color:var(--muted);line-height:1.6;font-weight:300;max-width:260px;}
+.card-cta{margin-top:auto;display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:500;letter-spacing:1px;text-transform:uppercase;}
+.card-hangman .card-cta{color:var(--purple-light);}
+.card-ttt .card-cta{color:var(--teal);}
+.card-solitaire .card-cta{color:var(--coral);}
+.card-memory .card-cta{color:var(--pink);}
+.card-art{position:absolute;right:-10px;bottom:-10px;opacity:.08;font-size:8rem;line-height:1;pointer-events:none;transition:opacity .3s;}
+.game-card:hover .card-art{opacity:.14;}
+
+/* NAV */
+.game-nav{display:flex;align-items:center;gap:1rem;padding:1rem 2rem;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:10;flex-wrap:wrap;}
+.back-btn{background:none;border:1px solid var(--border);color:var(--muted);padding:6px 14px;border-radius:6px;cursor:pointer;font-family:var(--font-body);font-size:.8rem;letter-spacing:1px;text-transform:uppercase;transition:all .15s;}
+.back-btn:hover{border-color:var(--text);color:var(--text);}
+.game-nav h2{font-family:var(--font-display);font-size:1.2rem;font-weight:700;}
+.game-body{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:2rem;}
+.btn-primary{background:var(--purple);color:#fff;border:none;border-radius:8px;padding:10px 20px;font-family:var(--font-body);font-size:14px;font-weight:500;cursor:pointer;transition:background .15s;width:100%;}
+.btn-primary:hover{background:var(--purple-light);}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 20px;font-family:var(--font-body);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;letter-spacing:1px;}
+.btn-secondary:hover{border-color:var(--muted);}
+.pill{font-size:11px;font-weight:700;padding:4px 12px;border-radius:20px;letter-spacing:1px;text-transform:uppercase;}
+.pill-purple{background:rgba(139,92,246,.2);color:var(--purple-light);border:1px solid rgba(139,92,246,.3);}
+.pill-green{background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.25);}
+.pill-red{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.25);}
+
+/* HANGMAN */
+#hangman-screen .game-body{flex-direction:column;align-items:center;gap:1.5rem;}
+.hm-layout{display:grid;grid-template-columns:200px 1fr;gap:2rem;width:100%;max-width:700px;}
+.hm-canvas-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;}
+.hm-right{display:flex;flex-direction:column;gap:1rem;}
+.hm-meta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+.score-wrap{display:flex;gap:8px;}
+.hm-word{display:flex;gap:8px;flex-wrap:wrap;}
+.hm-letter{width:32px;height:40px;border-bottom:2px solid var(--purple);display:flex;align-items:flex-end;justify-content:center;font-size:22px;font-weight:700;font-family:var(--font-display);color:var(--purple-light);padding-bottom:2px;}
+.hm-hint{font-size:13px;background:rgba(250,204,21,.08);border:1px solid rgba(250,204,21,.15);border-radius:8px;padding:8px 12px;color:#fde047;}
+.hm-dots{display:flex;gap:5px;}
+.hm-dot{width:10px;height:10px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);transition:background .2s;}
+.hm-dot.used{background:var(--red);border-color:var(--red);}
+.hm-status{font-size:14px;font-weight:500;min-height:22px;padding:6px 12px;border-radius:8px;text-align:center;}
+.hm-status.win{background:rgba(34,197,94,.12);color:#4ade80;border:1px solid rgba(34,197,94,.2);}
+.hm-status.lose{background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.2);}
+.hm-keyboard{display:flex;flex-wrap:wrap;gap:6px;}
+.hm-keyboard button{width:36px;height:36px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-weight:500;cursor:pointer;transition:all .12s;font-family:var(--font-body);}
+.hm-keyboard button:hover:not(:disabled){background:rgba(139,92,246,.2);border-color:var(--purple);color:var(--purple-light);}
+.hm-keyboard button.correct{background:rgba(34,197,94,.2);border-color:var(--green);color:#4ade80;cursor:not-allowed;}
+.hm-keyboard button.wrong{background:var(--surface);border-color:var(--border);color:#3a3a4a;cursor:not-allowed;}
+.hm-keyboard button:disabled{cursor:not-allowed;}
+.toggle-row{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);}
+.toggle{position:relative;width:38px;height:20px;cursor:pointer;}
+.toggle input{opacity:0;width:0;height:0;}
+.toggle-slider{position:absolute;inset:0;background:var(--surface2);border-radius:20px;border:1px solid var(--border);transition:background .2s;}
+.toggle-slider::before{content:'';position:absolute;width:14px;height:14px;left:2px;top:2px;background:var(--muted);border-radius:50%;transition:transform .2s,background .2s;}
+.toggle input:checked+.toggle-slider{background:rgba(139,92,246,.3);border-color:var(--purple);}
+.toggle input:checked+.toggle-slider::before{transform:translateX(18px);background:var(--purple-light);}
+
+/* TIC TAC TOE */
+#ttt-screen .game-body{flex-direction:column;align-items:center;gap:1.5rem;}
+.ttt-scores{display:flex;gap:1.5rem;}
+.ttt-score-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 20px;text-align:center;}
+.ttt-score-box .lbl{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);}
+.ttt-score-box .val{font-family:var(--font-display);font-size:1.5rem;font-weight:800;margin-top:2px;}
+.ttt-status{font-size:14px;color:var(--muted);text-align:center;min-width:160px;min-height:22px;}
+.ttt-board{display:grid;grid-template-columns:repeat(3,110px);grid-template-rows:repeat(3,110px);gap:6px;}
+.ttt-cell{background:var(--surface);border:1px solid var(--border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:3rem;font-weight:800;cursor:pointer;transition:background .15s;}
+.ttt-cell:hover:not(.taken){background:var(--surface2);}
+.ttt-cell.x{color:var(--teal);cursor:default;}
+.ttt-cell.o{color:var(--coral);cursor:default;}
+.ttt-cell.taken{cursor:default;}
+.ttt-cell.win-cell.x{background:rgba(45,212,191,.12);border-color:var(--teal);}
+.ttt-cell.win-cell.o{background:rgba(249,115,22,.12);border-color:var(--coral);}
+.ttt-mode-row{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);}
+.mode-btn{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:5px 14px;font-size:12px;font-family:var(--font-body);color:var(--muted);cursor:pointer;transition:all .15s;letter-spacing:.5px;}
+.mode-btn.active{border-color:var(--teal);color:var(--teal);background:rgba(45,212,191,.08);}
+
+/* MEMORY */
+#memory-screen .game-body{flex-direction:column;align-items:center;gap:1.5rem;}
+.mem-stats{display:flex;gap:1.5rem;}
+.mem-stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 20px;text-align:center;}
+.mem-stat .lbl{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);}
+.mem-stat .val{font-family:var(--font-display);font-size:1.5rem;font-weight:800;margin-top:2px;color:var(--pink);}
+.mem-grid{display:grid;grid-template-columns:repeat(4,90px);gap:10px;}
+.mem-card{width:90px;height:90px;cursor:pointer;perspective:600px;}
+.mem-inner{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .4s;border-radius:12px;}
+.mem-card.flipped .mem-inner,.mem-card.matched .mem-inner{transform:rotateY(180deg);}
+.mem-front,.mem-back{position:absolute;inset:0;border-radius:12px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;}
+.mem-front{background:var(--surface);border:1px solid var(--border);font-size:2rem;transform:rotateY(180deg);}
+.mem-back{background:var(--surface2);border:1px solid var(--border);}
+.mem-back-pattern{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:12px;}
+.mem-back-pattern span{width:8px;height:8px;border-radius:50%;background:rgba(236,72,153,.3);}
+.mem-card.matched .mem-front{background:rgba(236,72,153,.12);border-color:var(--pink);}
+.mem-status{font-size:14px;color:var(--muted);min-height:22px;}
+
+/* SOLITAIRE */
+#solitaire-screen .game-body{flex-direction:column;align-items:center;gap:1rem;padding:1rem 1.5rem 2rem;}
+.sol-area{width:100%;max-width:700px;}
+.sol-top{display:flex;gap:8px;align-items:flex-start;margin-bottom:16px;}
+.sol-tableau{display:flex;gap:8px;align-items:flex-start;}
+.sol-col{flex:1;position:relative;min-height:320px;}
+
+/* Playing cards */
+.s-card{width:78px;height:108px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:#1a1a2e;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:5px 6px;user-select:none;position:relative;font-family:var(--font-body);flex-shrink:0;}
+.s-card .cr{font-size:14px;font-weight:700;line-height:1.1;}
+.s-card .cs{font-size:12px;line-height:1;}
+.s-card .cb{position:absolute;bottom:5px;right:6px;font-size:20px;opacity:.45;}
+.s-card.red .cr,.s-card.red .cs,.s-card.red .cb{color:#f87171;}
+.s-card.black .cr,.s-card.black .cs,.s-card.black .cb{color:#e2e8f0;}
+.s-card.facedown{background:var(--surface2);cursor:pointer;}
+.s-card.facedown::after{content:'';position:absolute;inset:5px;border-radius:5px;background:repeating-linear-gradient(45deg,rgba(139,92,246,.1) 0,rgba(139,92,246,.1) 2px,transparent 2px,transparent 8px);}
+.s-card.empty{background:transparent;border:1px dashed rgba(255,255,255,.08);cursor:default;}
+.s-card.dragging{opacity:.35;cursor:grabbing;}
+.s-card.drag-over{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(250,204,21,.3);}
+.s-card[draggable="true"]{cursor:grab;}
+.sol-hl{border-color:var(--yellow)!important;box-shadow:0 0 0 2px rgba(250,204,21,.35)!important;}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home" class="screen active">
+  <div class="home-header"><h1>Arcade</h1><span>Four games</span></div>
+  <p class="home-tagline">Pick a game. No installs, no accounts. Just play.</p>
+  <div class="game-grid">
+    <div class="game-card card-hangman" onclick="go('hangman-screen')">
+      <div class="card-label">Word game</div><div class="card-title">Hangman</div>
+      <p class="card-desc">Guess the hidden word letter by letter before the figure is complete.</p>
+      <div class="card-cta">Play now →</div><div class="card-art">✦</div>
+    </div>
+    <div class="game-card card-ttt" onclick="go('ttt-screen')">
+      <div class="card-label">Strategy</div><div class="card-title">Tic-tac-toe</div>
+      <p class="card-desc">Two-player battle or challenge the bot. Three in a row wins.</p>
+      <div class="card-cta">Play now →</div><div class="card-art">#</div>
+    </div>
+    <div class="game-card card-solitaire" onclick="go('solitaire-screen');initSol()">
+      <div class="card-label">Card game</div><div class="card-title">Solitaire</div>
+      <p class="card-desc">Classic Klondike. Drag cards to sort all suits to the foundations.</p>
+      <div class="card-cta">Play now →</div><div class="card-art">♠</div>
+    </div>
+    <div class="game-card card-memory" onclick="go('memory-screen');initMemory()">
+      <div class="card-label">Memory</div><div class="card-title">Match-up</div>
+      <p class="card-desc">Flip cards and find matching pairs. Train your memory, beat your score.</p>
+      <div class="card-cta">Play now →</div><div class="card-art">◈</div>
+    </div>
+  </div>
+</div>
+
+<!-- HANGMAN -->
+<div id="hangman-screen" class="screen">
+  <nav class="game-nav">
+    <button class="back-btn" onclick="go('home')">← Back</button>
+    <h2 style="color:var(--purple-light)">Hangman</h2>
+    <div class="toggle-row" style="margin-left:auto">
+      <span>Hints</span>
+      <label class="toggle"><input type="checkbox" id="hm-hint-toggle" checked onchange="hmToggleHint()"><span class="toggle-slider"></span></label>
+    </div>
+  </nav>
+  <div class="game-body">
+    <div class="hm-layout">
+      <div class="hm-canvas-wrap"><svg id="hm-svg" viewBox="0 0 200 220" width="176" height="194"></svg></div>
+      <div class="hm-right">
+        <div class="hm-meta">
+          <span class="pill pill-purple" id="hm-cat">—</span>
+          <div class="score-wrap">
+            <span class="pill pill-green">W: <span id="hm-w">0</span></span>
+            <span class="pill pill-red">L: <span id="hm-l">0</span></span>
+          </div>
+        </div>
+        <div id="hm-word" class="hm-word"></div>
+        <div id="hm-dots" class="hm-dots"></div>
+        <div id="hm-hint" class="hm-hint"></div>
+        <div id="hm-status" class="hm-status"></div>
+        <div id="hm-keyboard" class="hm-keyboard"></div>
+        <button class="btn-primary" style="margin-top:.5rem" onclick="hmNewGame()">New game</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TIC TAC TOE -->
+<div id="ttt-screen" class="screen">
+  <nav class="game-nav">
+    <button class="back-btn" onclick="go('home')">← Back</button>
+    <h2 style="color:var(--teal)">Tic-tac-toe</h2>
+    <div class="ttt-mode-row" style="margin-left:auto">
+      <span style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Mode:</span>
+      <button class="mode-btn active" id="ttt-pvp-btn" onclick="tttSetMode('pvp')">2 Players</button>
+      <button class="mode-btn" id="ttt-bot-btn" onclick="tttSetMode('bot')">vs Bot</button>
+    </div>
+  </nav>
+  <div class="game-body">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:1.5rem">
+      <div class="ttt-scores">
+        <div class="ttt-score-box"><div class="lbl">Player X</div><div class="val" style="color:var(--teal)" id="ttt-sx">0</div></div>
+        <div class="ttt-score-box"><div class="lbl">Draws</div><div class="val" style="color:var(--muted)" id="ttt-sd">0</div></div>
+        <div class="ttt-score-box"><div class="lbl" id="ttt-o-lbl">Player O</div><div class="val" style="color:var(--coral)" id="ttt-so">0</div></div>
+      </div>
+      <div id="ttt-status" class="ttt-status">Player X's turn</div>
+      <div id="ttt-board" class="ttt-board"></div>
+      <button class="btn-secondary" onclick="tttReset()">New game</button>
+    </div>
+  </div>
+</div>
+
+<!-- SOLITAIRE -->
+<div id="solitaire-screen" class="screen">
+  <nav class="game-nav">
+    <button class="back-btn" onclick="go('home')">← Back</button>
+    <h2 style="color:var(--coral)">Solitaire</h2>
+    <button class="btn-secondary" style="margin-left:auto;padding:6px 14px;font-size:12px" onclick="initSol()">New game</button>
+  </nav>
+  <div class="game-body">
+    <div class="sol-area">
+      <div class="sol-top" id="sol-top"></div>
+      <div class="sol-tableau" id="sol-tableau"></div>
+      <div id="sol-msg" style="text-align:center;margin-top:1rem;min-height:28px;font-size:14px;color:var(--muted)"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MEMORY -->
+<div id="memory-screen" class="screen">
+  <nav class="game-nav">
+    <button class="back-btn" onclick="go('home')">← Back</button>
+    <h2 style="color:var(--pink)">Match-up</h2>
+  </nav>
+  <div class="game-body">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:1.5rem">
+      <div class="mem-stats">
+        <div class="mem-stat"><div class="lbl">Moves</div><div class="val" id="mem-moves">0</div></div>
+        <div class="mem-stat"><div class="lbl">Pairs found</div><div class="val" id="mem-pairs" style="color:var(--teal)">0</div></div>
+        <div class="mem-stat"><div class="lbl">Best</div><div class="val" id="mem-best" style="color:var(--yellow)">—</div></div>
+      </div>
+      <div id="mem-grid" class="mem-grid"></div>
+      <div id="mem-status" class="mem-status"></div>
+      <button class="btn-secondary" onclick="initMemory()">New game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── NAV ── */
+function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+
+/* ══════════ HANGMAN ══════════ */
+const HM_WORDS=[
+  {w:"ELEPHANT",c:"Animals",h:"Largest land animal"},{w:"GUITAR",c:"Music",h:"Strummed string instrument"},
+  {w:"VOLCANO",c:"Nature",h:"Erupts lava and ash"},{w:"PYRAMID",c:"History",h:"Ancient Egyptian structure"},
+  {w:"DOLPHIN",c:"Animals",h:"Intelligent marine mammal"},{w:"LIBRARY",c:"Places",h:"Books live here"},
+  {w:"THUNDER",c:"Nature",h:"Sound of a storm"},{w:"COMPASS",c:"Tools",h:"Points north"},
+  {w:"DIAMOND",c:"Minerals",h:"Hardest natural substance"},{w:"PHANTOM",c:"Fiction",h:"A ghost or specter"},
+  {w:"LANTERN",c:"Objects",h:"Portable light source"},{w:"OCTOPUS",c:"Animals",h:"Eight-armed sea creature"},
+  {w:"CRIMSON",c:"Colors",h:"A deep shade of red"},{w:"ECLIPSE",c:"Astronomy",h:"Sun blocked by the moon"},
+  {w:"JUNGLE",c:"Nature",h:"Dense tropical forest"},{w:"CRYSTAL",c:"Minerals",h:"Clear structured mineral"},
+  {w:"CAPTAIN",c:"Titles",h:"Leader of a ship"},{w:"KINGDOM",c:"Fiction",h:"Ruled by a king"},
+  {w:"POPCORN",c:"Food",h:"Movie theater snack"},{w:"BLIZZARD",c:"Weather",h:"Intense snowstorm"},
+  {w:"TRUMPET",c:"Music",h:"Brass wind instrument"},{w:"WARRIOR",c:"Titles",h:"A skilled fighter"},
+  {w:"BALLOON",c:"Objects",h:"Filled with air or helium"},{w:"SPARROW",c:"Animals",h:"A small common bird"},
+  {w:"MONITOR",c:"Technology",h:"Screen for a computer"},{w:"PENGUIN",c:"Animals",h:"Flightless Antarctic bird"},
+  {w:"GLACIER",c:"Nature",h:"Slow-moving mass of ice"},{w:"PUMPKIN",c:"Food",h:"Orange Halloween gourd"},
+  {w:"PANTHER",c:"Animals",h:"A large black big cat"},{w:"HORIZON",c:"Nature",h:"Where sky meets earth"},
+  {w:"LOBSTER",c:"Animals",h:"Clawed red seafood"},{w:"CRAYON",c:"Art",h:"Waxy coloring stick"},
+  {w:"MAGNET",c:"Science",h:"Attracts iron and steel"},{w:"WALRUS",c:"Animals",h:"Tusked Arctic mammal"},
+  {w:"LAGOON",c:"Nature",h:"Shallow coastal water"},{w:"GOBLIN",c:"Fiction",h:"A mischievous creature"},
+  {w:"SHERBET",c:"Food",h:"Fizzy powdered candy"},{w:"TUNDRA",c:"Nature",h:"Frozen treeless plains"},
+  {w:"CHAPTER",c:"Books",h:"A section of a book"},{w:"CAPSULE",c:"Science",h:"Small sealed container"},
+  {w:"TAMBOURINE",c:"Music",h:"Shake it to the beat"},{w:"FRECKLE",c:"Body",h:"Small spot on skin"},
+  {w:"CABINET",c:"Furniture",h:"Storage with doors"},{w:"BLANKET",c:"Objects",h:"Keeps you warm in bed"},
+  {w:"STATION",c:"Places",h:"Where trains stop"},{w:"SANDALS",c:"Clothing",h:"Open summer footwear"},
+  {w:"LANYARD",c:"Objects",h:"Cord worn around neck"},{w:"MUFFIN",c:"Food",h:"Small baked cake"},
+  {w:"WHISPER",c:"Actions",h:"Speaking very softly"},{w:"CURTAIN",c:"Objects",h:"Hangs over a window"}
+];
+const HM_MAX=6;
+let hmWord,hmGuessed,hmWrong,hmOver,hmWins=0,hmLoss=0,hmShowHint=true;
+const HMC={gallows:'#444466',head:'#ec4899',body:'#8b5cf6',arms:'#2dd4bf',legs:'#f97316'};
+
+function hmToggleHint(){
+  hmShowHint=document.getElementById('hm-hint-toggle').checked;
+  const el=document.getElementById('hm-hint');
+  el.style.display=hmShowHint?'':'none';
+}
+function hmDraw(n){
+  const svg=document.getElementById('hm-svg');
+  const L=(col,x1,y1,x2,y2,w=2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const parts=[
+    L(HMC.gallows,40,200,160,200,3),L(HMC.gallows,80,200,80,20,3),
+    L(HMC.gallows,80,20,140,20,3),L(HMC.gallows,140,20,140,45),
+    `<circle cx="140" cy="60" r="15" fill="none" stroke="${HMC.head}" stroke-width="2.5"/>`,
+    L(HMC.body,140,75,140,130,2.5),
+    L(HMC.arms,140,90,112,112,2.5)+L(HMC.arms,140,90,168,112,2.5),
+    L(HMC.legs,140,130,115,160,2.5)+L(HMC.legs,140,130,165,160,2.5)
+  ];
+  svg.innerHTML=parts.slice(0,Math.min(n+4,parts.length)).join('');
+}
+function hmRenderWord(){document.getElementById('hm-word').innerHTML=hmWord.split('').map(c=>`<div class="hm-letter">${hmGuessed.has(c)?c:''}</div>`).join('');}
+function hmRenderDots(){document.getElementById('hm-dots').innerHTML=Array.from({length:HM_MAX},(_,i)=>`<div class="hm-dot${i<hmWrong?' used':''}"></div>`).join('');}
+function hmRenderKeys(){
+  document.getElementById('hm-keyboard').innerHTML='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(c=>{
+    let cls=hmGuessed.has(c)?(hmWord.includes(c)?'correct':'wrong'):'';
+    return `<button class="${cls}" onclick="hmGuess('${c}')" ${cls?'disabled':''}>${c}</button>`;
+  }).join('');
+}
+function hmGuess(c){
+  if(hmOver||hmGuessed.has(c))return;
+  hmGuessed.add(c);
+  if(!hmWord.includes(c))hmWrong++;
+  hmDraw(hmWrong);hmRenderDots();hmRenderWord();hmRenderKeys();
+  const st=document.getElementById('hm-status');
+  const won=hmWord.split('').every(x=>hmGuessed.has(x));
+  if(won){st.textContent='You got it!';st.className='hm-status win';hmWins++;document.getElementById('hm-w').textContent=hmWins;hmOver=true;}
+  else if(hmWrong>=HM_MAX){st.textContent='Word was: '+hmWord;st.className='hm-status lose';hmLoss++;document.getElementById('hm-l').textContent=hmLoss;hmOver=true;hmWord.split('').forEach(x=>hmGuessed.add(x));hmRenderWord();hmRenderKeys();}
+}
+function hmNewGame(){
+  const e=HM_WORDS[Math.floor(Math.random()*HM_WORDS.length)];
+  hmWord=e.w;hmGuessed=new Set();hmWrong=0;hmOver=false;
+  document.getElementById('hm-cat').textContent=e.c;
+  const hintEl=document.getElementById('hm-hint');
+  hintEl.textContent='Hint: '+e.h;
+  hintEl.style.display=hmShowHint?'':'none';
+  const st=document.getElementById('hm-status');st.textContent='';st.className='hm-status';
+  hmDraw(0);hmRenderDots();hmRenderWord();hmRenderKeys();
+}
+hmNewGame();
+
+/* ══════════ TIC-TAC-TOE ══════════ */
+let tttBoard,tttTurn,tttDone,tttMode='pvp',tttScores={X:0,O:0,D:0};
+const TTT_WIN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function tttSetMode(m){
+  tttMode=m;
+  document.getElementById('ttt-pvp-btn').classList.toggle('active',m==='pvp');
+  document.getElementById('ttt-bot-btn').classList.toggle('active',m==='bot');
+  document.getElementById('ttt-o-lbl').textContent=m==='bot'?'Bot':'Player O';
+  tttReset();
+}
+function tttReset(){
+  tttBoard=Array(9).fill('');tttTurn='X';tttDone=false;
+  document.getElementById('ttt-status').textContent="Player X's turn";
+  const b=document.getElementById('ttt-board');b.innerHTML='';
+  for(let i=0;i<9;i++){const c=document.createElement('div');c.className='ttt-cell';c.dataset.i=i;c.onclick=()=>tttClick(i);b.appendChild(c);}
+}
+function tttClick(i){
+  if(tttDone||tttBoard[i])return;
+  tttPlace(i,tttTurn);
+  if(!tttDone&&tttMode==='bot'&&tttTurn==='O'){
+    setTimeout(()=>{if(!tttDone)tttPlace(tttBotMove(),'O');},400);
+  }
+}
+function tttPlace(i,sym){
+  tttBoard[i]=sym;
+  const cells=document.querySelectorAll('.ttt-cell');
+  cells[i].textContent=sym;cells[i].className='ttt-cell taken '+sym.toLowerCase();
+  const win=TTT_WIN.find(l=>l.every(j=>tttBoard[j]===sym));
+  if(win){
+    win.forEach(j=>cells[j].classList.add('win-cell'));
+    const label=(tttMode==='bot'&&sym==='O')?'Bot wins!': `Player ${sym} wins!`;
+    document.getElementById('ttt-status').textContent=label;
+    tttScores[sym]++;document.getElementById('ttt-s'+sym.toLowerCase()).textContent=tttScores[sym];
+    tttDone=true;
+  }else if(tttBoard.every(x=>x)){
+    document.getElementById('ttt-status').textContent="It's a draw!";
+    tttScores.D++;document.getElementById('ttt-sd').textContent=tttScores.D;tttDone=true;
+  }else{
+    tttTurn=tttTurn==='X'?'O':'X';
+    const next=tttMode==='bot'&&tttTurn==='O'?'Bot thinking…':`Player ${tttTurn}'s turn`;
+    document.getElementById('ttt-status').textContent=next;
+  }
+}
+function tttBotMove(){
+  /* Minimax bot */
+  function score(b,depth,isMax){
+    const w=TTT_WIN.find(l=>l.every(j=>b[j]==='O'));
+    if(w)return 10-depth;
+    const l=TTT_WIN.find(l=>l.every(j=>b[j]==='X'));
+    if(l)return depth-10;
+    if(b.every(x=>x))return 0;
+    if(isMax){
+      let best=-Infinity;
+      b.forEach((v,i)=>{if(!v){b[i]='O';best=Math.max(best,score(b,depth+1,false));b[i]=''}});
+      return best;
+    }else{
+      let best=Infinity;
+      b.forEach((v,i)=>{if(!v){b[i]='X';best=Math.min(best,score(b,depth+1,true));b[i]=''}});
+      return best;
+    }
+  }
+  let best=-Infinity,move=0;
+  tttBoard.forEach((v,i)=>{
+    if(!v){tttBoard[i]='O';const s=score([...tttBoard],0,false);tttBoard[i]='';if(s>best){best=s;move=i;}}
+  });
+  return move;
+}
+tttReset();
+
+/* ══════════ MEMORY ══════════ */
+const MEM_EMOJIS=['🌙','⭐','🔥','🌊','🌿','🦋','💎','🎯','🎸','🎺','🍕','🦊','🐬','🌸','🎃','🚀'];
+let memCards,memFlipped,memMoves,memPairs,memLocked,memBest=null;
+function initMemory(){
+  const pairs=[...MEM_EMOJIS].slice(0,8);
+  memCards=[...pairs,...pairs].sort(()=>Math.random()-.5).map((e,i)=>({id:i,emoji:e,flipped:false,matched:false}));
+  memFlipped=[];memMoves=0;memPairs=0;memLocked=false;
+  document.getElementById('mem-moves').textContent=0;
+  document.getElementById('mem-pairs').textContent=0;
+  document.getElementById('mem-status').textContent='';
+  renderMemory();
+}
+function renderMemory(){
+  const g=document.getElementById('mem-grid');g.innerHTML='';
+  memCards.forEach((c,i)=>{
+    const el=document.createElement('div');
+    el.className='mem-card'+(c.flipped||c.matched?' flipped':'')+(c.matched?' matched':'');
+    el.innerHTML=`<div class="mem-inner"><div class="mem-back"><div class="mem-back-pattern">${'<span></span>'.repeat(9)}</div></div><div class="mem-front">${c.emoji}</div></div>`;
+    if(!c.matched)el.onclick=()=>memFlip(i);
+    g.appendChild(el);
+  });
+}
+function memFlip(i){
+  if(memLocked||memCards[i].flipped||memCards[i].matched)return;
+  memCards[i].flipped=true;renderMemory();
+  memFlipped.push(i);
+  if(memFlipped.length===2){
+    memMoves++;document.getElementById('mem-moves').textContent=memMoves;
+    memLocked=true;
+    const[a,b]=memFlipped;
+    if(memCards[a].emoji===memCards[b].emoji){
+      memCards[a].matched=memCards[b].matched=true;
+      memPairs++;document.getElementById('mem-pairs').textContent=memPairs;
+      memFlipped=[];memLocked=false;renderMemory();
+      if(memPairs===8){
+        if(memBest===null||memMoves<memBest){memBest=memMoves;document.getElementById('mem-best').textContent=memBest;}
+        document.getElementById('mem-status').textContent='All pairs found in '+memMoves+' moves!';
+      }
+    }else{
+      setTimeout(()=>{memCards[a].flipped=memCards[b].flipped=false;memFlipped=[];memLocked=false;renderMemory();},900);
+    }
+  }
+}
+initMemory();
+
+/* ══════════ SOLITAIRE ══════════ */
+const SUITS=['♠','♥','♦','♣'],RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const isRed=s=>s==='♥'||s==='♦';
+let solStock,solWaste,solFoundations,solTableau;
+// Pointer-drag state
+let SD=null; // {cards, from, ghost, offsetX, offsetY, originEl, originRect}
+
+function makeDeck(){
+  const d=[];
+  SUITS.forEach(s=>RANKS.forEach((r,i)=>d.push({suit:s,rank:r,val:i+1,red:isRed(s),up:false})));
+  return d.sort(()=>Math.random()-.5);
+}
+function initSol(){
+  const deck=makeDeck();
+  solStock=[...deck];solWaste=[];solFoundations=[[],[],[],[]];
+  solTableau=Array.from({length:7},()=>[]);
+  for(let c=0;c<7;c++)for(let r=0;r<=c;r++){const card=solStock.pop();card.up=(r===c);solTableau[c].push(card);}
+  document.getElementById('sol-msg').textContent='';
+  renderSol();
+}
+function canToTab(card,col){
+  if(col.length===0)return card.rank==='K';
+  const top=col[col.length-1];
+  return top.up&&top.val===card.val+1&&top.red!==card.red;
+}
+function canToFnd(card,fnd){
+  if(fnd.length===0)return card.rank==='A';
+  const top=fnd[fnd.length-1];
+  return top.suit===card.suit&&top.val===card.val-1;
+}
+function mkCard(card){
+  const d=document.createElement('div');
+  if(!card){d.className='s-card empty';return d;}
+  if(!card.up){d.className='s-card facedown';return d;}
+  d.className='s-card '+(card.red?'red':'black');
+  d.innerHTML=`<span class="cr">${card.rank}</span><span class="cs">${card.suit}</span><span class="cb">${card.suit}</span>`;
+  return d;
+}
+
+function renderSol(){
+  const top=document.getElementById('sol-top');
+  const tab=document.getElementById('sol-tableau');
+  top.innerHTML='';tab.innerHTML='';
+
+  // Stock
+  const sw=document.createElement('div');sw.style.cssText='width:78px;flex-shrink:0';
+  if(solStock.length>0){
+    const cd=document.createElement('div');cd.className='s-card facedown';cd.style.cursor='pointer';cd.onclick=solDraw;sw.appendChild(cd);
+  }else{
+    const cd=document.createElement('div');cd.className='s-card empty';
+    cd.style.cssText='cursor:pointer;font-size:22px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.2)';
+    cd.textContent='↺';cd.onclick=solRecycle;sw.appendChild(cd);
+  }
+  top.appendChild(sw);
+
+  // Waste
+  const ww=document.createElement('div');ww.style.cssText='width:78px;flex-shrink:0';
+  if(solWaste.length>0){
+    const c=solWaste[solWaste.length-1];
+    const cd=mkCard(c);cd.style.cursor='grab';
+    attachDrag(cd,[c],{type:'waste'});
+    ww.appendChild(cd);
+  }else{ww.appendChild(mkCard(null));}
+  top.appendChild(ww);
+
+  const sp=document.createElement('div');sp.style.flex='1';top.appendChild(sp);
+
+  // Foundations
+  ['♠','♥','♦','♣'].forEach((sym,fi)=>{
+    const fw=document.createElement('div');fw.style.cssText='width:78px;flex-shrink:0';
+    const fnd=solFoundations[fi];
+    const cd=fnd.length>0?mkCard(fnd[fnd.length-1]):(()=>{
+      const e=document.createElement('div');e.className='s-card empty';
+      e.style.cssText='font-size:26px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.12)';
+      e.textContent=sym;return e;
+    })();
+    cd.dataset.solFnd=fi;
+    fw.appendChild(cd);top.appendChild(fw);
+  });
+
+  // Tableau columns
+  solTableau.forEach((col,ci)=>{
+    const cw=document.createElement('div');
+    cw.style.cssText='flex:1;position:relative;';
+    cw.dataset.solTab=ci;
+
+    if(col.length===0){
+      const e=document.createElement('div');e.className='s-card empty';
+      e.style.cssText='font-size:16px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.1);position:absolute;top:0;left:0;';
+      e.textContent='K';e.dataset.solTab=ci;cw.appendChild(e);
+      cw.style.minHeight='120px';
+    }else{
+      col.forEach((card,ri)=>{
+        const isLast=ri===col.length-1;
+        const cd=mkCard(card);
+        cd.style.cssText=`position:absolute;top:${ri*24}px;left:0;z-index:${ri+1};height:${isLast?'108px':'24px'};overflow:hidden;`;
+        if(!card.up){
+          cd.style.cursor='pointer';
+          cd.addEventListener('pointerdown',e=>{e.stopPropagation();},{capture:true});
+          cd.onclick=()=>{card.up=true;renderSol();};
+        }else{
+          cd.style.cursor='grab';
+          cd.dataset.solTab=ci;
+          // Each face-up card drags itself + all cards below it in the column
+          attachDrag(cd,col.slice(ri),{type:'tab',col:ci,idx:ri});
+        }
+        cw.appendChild(cd);
+      });
+      cw.style.minHeight=(col.length*24+108)+'px';
+    }
+    tab.appendChild(cw);
+  });
+
+  if(solFoundations.every(f=>f.length===13))
+    document.getElementById('sol-msg').innerHTML='<span style="color:var(--yellow);font-family:var(--font-display);font-size:18px;font-weight:700">🎉 You win! All cards sorted!</span>';
+}
+
+function attachDrag(el,cards,from){
+  el.addEventListener('pointerdown',e=>{
+    if(e.button!==0||SD)return;
+    e.preventDefault();e.stopPropagation();
+    const rect=el.getBoundingClientRect();
+
+    // Build ghost: a floating stack of all dragged cards
+    const ghost=document.createElement('div');
+    ghost.style.cssText=`position:fixed;left:${rect.left}px;top:${rect.top}px;width:78px;pointer-events:none;z-index:9999;`;
+    cards.forEach((c,i)=>{
+      const gcd=mkCard(c);
+      gcd.style.cssText=`position:absolute;top:${i*24}px;left:0;box-shadow:0 6px 24px rgba(0,0,0,.7);`;
+      ghost.appendChild(gcd);
+    });
+    ghost.style.height=(cards.length*24+84)+'px';
+    document.body.appendChild(ghost);
+    el.style.opacity='0.3';
+
+    SD={cards,from,ghost,offsetX:e.clientX-rect.left,offsetY:e.clientY-rect.top,originEl:el,originRect:rect};
+    document.addEventListener('pointermove',solOnMove,{passive:false});
+    document.addEventListener('pointerup',solOnUp,{once:true});
+    document.addEventListener('pointercancel',solOnCancel,{once:true});
+  });
+}
+
+function solOnMove(e){
+  if(!SD)return;
+  e.preventDefault();
+  SD.ghost.style.left=(e.clientX-SD.offsetX)+'px';
+  SD.ghost.style.top=(e.clientY-SD.offsetY)+'px';
+  // Highlight the drop zone under the cursor
+  document.querySelectorAll('.sol-hl').forEach(x=>x.classList.remove('sol-hl'));
+  SD.ghost.style.visibility='hidden';
+  const under=document.elementFromPoint(e.clientX,e.clientY);
+  SD.ghost.style.visibility='';
+  if(!under)return;
+  const tgt=under.closest('[data-sol-tab],[data-sol-fnd]');
+  if(tgt)tgt.classList.add('sol-hl');
+}
+
+function solOnUp(e){
+  document.removeEventListener('pointermove',solOnMove);
+  if(!SD)return;
+  document.querySelectorAll('.sol-hl').forEach(x=>x.classList.remove('sol-hl'));
+
+  SD.ghost.style.visibility='hidden';
+  const under=document.elementFromPoint(e.clientX,e.clientY);
+  SD.ghost.style.visibility='';
+
+  let moved=false;
+  if(under){
+    // Try foundation
+    const fndEl=under.closest('[data-sol-fnd]');
+    if(!moved&&fndEl&&SD.cards.length===1){
+      const fi=parseInt(fndEl.dataset.solFnd);
+      if(canToFnd(SD.cards[0],solFoundations[fi])){
+        solCommitRemove();solFoundations[fi].push(SD.cards[0]);moved=true;
+      }
+    }
+    // Try tableau
+    if(!moved){
+      const tabEl=under.closest('[data-sol-tab]');
+      if(tabEl){
+        const ci=parseInt(tabEl.dataset.solTab);
+        const notSameCol=!(SD.from.type==='tab'&&SD.from.col===ci);
+        if(notSameCol&&canToTab(SD.cards[0],solTableau[ci])){
+          solCommitRemove();SD.cards.forEach(c=>solTableau[ci].push(c));moved=true;
+        }
+      }
+    }
+  }
+
+  if(moved){
+    solCleanup();renderSol();
+  }else{
+    // Animate ghost back to origin, then clean up
+    const ox=SD.originRect.left,oy=SD.originRect.top;
+    SD.ghost.style.transition='left .28s cubic-bezier(.4,0,.2,1),top .28s cubic-bezier(.4,0,.2,1)';
+    SD.ghost.style.left=ox+'px';SD.ghost.style.top=oy+'px';
+    const snap=SD;
+    setTimeout(()=>{snap.ghost.remove();snap.originEl.style.opacity='';SD=null;},300);
+  }
+}
+function solOnCancel(){document.removeEventListener('pointermove',solOnMove);solCleanup();}
+function solCommitRemove(){
+  if(SD.from.type==='waste')solWaste.pop();
+  else if(SD.from.type==='tab')solTableau[SD.from.col].splice(SD.from.idx);
+}
+function solCleanup(){if(!SD)return;SD.ghost.remove();SD.originEl.style.opacity='';SD=null;}
+function solDraw(){if(!solStock.length)return;const c=solStock.pop();c.up=true;solWaste.push(c);renderSol();}
+function solRecycle(){while(solWaste.length>0){const c=solWaste.pop();c.up=false;solStock.push(c);}renderSol();}
+
+initSol();
+</script>
+</body>
+</html>
+
